@@ -1,0 +1,85 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openresty-rules
+  namespace: default
+  labels:
+    app: openresty-gateway
+data:
+  rules.yaml: |
+    # RBAC 规则配置文件
+    rules:
+      # 公开访问路径
+      - path: "/public/**"
+        methods: ["*"]
+        policy: "public"
+        org: "public"
+        sub:
+          - path: "/public/special/report"
+            methods: ["GET"]
+            policy: "authenticated"
+            org: "public"
+          
+          - path: "/public/admin/status"
+            methods: ["GET"]
+            policy: "rbac"
+            org: "public"
+            required_roles: ["monitor", "admin"]
+
+      # API路径
+      - path: "/api/**"
+        methods: ["*"]
+        policy: "authenticated"
+        org: "aws"
+        sub:
+          - path: "/api/admin/users"
+            methods: ["DELETE", "PUT"]
+            policy: "rbac"
+            org: "aws"
+            required_roles: ["super-admin", "admin"]
+          
+          - path: "/api/data/query"
+            methods: ["GET"]
+            policy: "authenticated"
+            org: "aws"
+          
+          - path: "/api/admin/config/**"
+            methods: ["*"]
+            policy: "rbac"
+            org: "aws"
+            required_roles: ["super-admin"]
+
+      # 多租户组织隔离
+      - path: "/org/google/**"
+        methods: ["*"]
+        policy: "authenticated"
+        org: "google"
+        sub:
+          - path: "/org/google/admin/**"
+            methods: ["*"]
+            policy: "rbac"
+            org: "google"
+            required_roles: ["admin"]
+
+      # 跨组织公共接口
+      - path: "/common/**"
+        methods: ["GET"]
+        policy: "authenticated"
+        org: "public"
+
+      # 健康检查和监控
+      - path: "/healthz"
+        methods: ["GET"]
+        policy: "public"
+        org: "public"
+
+      - path: "/ready"
+        methods: ["GET"]
+        policy: "public"
+        org: "public"
+
+      - path: "/metrics"
+        methods: ["GET"]
+        policy: "rbac"
+        org: "public"
+        required_roles: ["monitor"]

@@ -1,0 +1,90 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openresty-gateway
+  namespace: default
+  labels:
+    app: openresty-gateway
+    component: api-gateway
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: openresty-gateway
+  template:
+    metadata:
+      labels:
+        app: openresty-gateway
+    spec:
+      containers:
+      - name: openresty
+        image: openresty/openresty:1.21.4.1-alpine
+        ports:
+        - containerPort: 80
+          name: http
+          protocol: TCP
+        
+        # 资源限制
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        
+        # 环境变量
+        env:
+        - name: CASDOOR_URL
+          value: "http://casdoor-service:8000"
+        - name: JWT_PUBLIC_KEY
+          valueFrom:
+            configMapKeyRef:
+              name: gateway-secrets
+              key: jwt-public-key
+              optional: true
+        
+        # 卷挂载
+        volumeMounts:
+        - name: nginx-config
+          mountPath: /etc/nginx/nginx.conf
+          subPath: nginx.conf
+        - name: rules-config
+          mountPath: /etc/nginx/rules.yaml
+          subPath: rules.yaml
+        - name: lua-scripts
+          mountPath: /usr/local/openresty/lua
+        
+        # 健康检查
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 2
+      
+      # 卷定义
+      volumes:
+      - name: nginx-config
+        configMap:
+          name: openresty-nginx-conf
+      - name: rules-config
+        configMap:
+          name: openresty-rules
+      - name: lua-scripts
+        configMap:
+          name: openresty-lua-scripts
+      
+      # 重启策略
+      restartPolicy: Always

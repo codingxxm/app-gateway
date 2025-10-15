@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openresty-lua-scripts
+  namespace: default
+  labels:
+    app: openresty-gateway
+data:
+  # 注意: 由于 ConfigMap 的限制,这里仅作为示例
+  # 实际部署时建议使用 init container 或构建自定义镜像
+  # 将 Lua 脚本打包到镜像中
+  
+  # 占位符 - 实际使用时应该从 lua/ 目录构建镜像
+  README.txt: |
+    Lua scripts should be included in a custom Docker image.
+    
+    Build steps:
+    1. Create a Dockerfile based on openresty/openresty:1.21.4.1-alpine
+    2. COPY lua/ scripts to /usr/local/openresty/lua/
+    3. Build and push the image
+    4. Update deployment.yaml to use the custom image
+    
+    Alternatively, you can mount individual Lua files from separate ConfigMaps,
+    but this approach is less efficient for multiple files.

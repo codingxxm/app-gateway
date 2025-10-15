@@ -1,0 +1,171 @@
+# 测试用例配置
+
+# 规则匹配测试用例
+test_cases:
+  # 公开访问测试
+  - name: "Public access - health check"
+    request:
+      uri: "/healthz"
+      method: "GET"
+    expected:
+      policy: "public"
+      status: 200
+      requires_jwt: false
+
+  - name: "Public access - general public path"
+    request:
+      uri: "/public/documents/file.pdf"
+      method: "GET"
+    expected:
+      policy: "public"
+      status: 200
+      requires_jwt: false
+
+  # 认证访问测试
+  - name: "Authenticated access - special report"
+    request:
+      uri: "/public/special/report"
+      method: "GET"
+    expected:
+      policy: "authenticated"
+      requires_jwt: true
+      requires_org: false
+
+  - name: "Authenticated access - API query"
+    request:
+      uri: "/api/data/query"
+      method: "GET"
+    expected:
+      policy: "authenticated"
+      requires_jwt: true
+      requires_org: true
+      org: "aws"
+
+  # RBAC 测试
+  - name: "RBAC - admin status with monitor role"
+    request:
+      uri: "/public/admin/status"
+      method: "GET"
+      jwt:
+        sub: "user123"
+        roles: ["monitor"]
+        org: "public"
+    expected:
+      policy: "rbac"
+      status: 200
+      required_roles: ["monitor", "admin"]
+
+  - name: "RBAC - admin users delete with admin role"
+    request:
+      uri: "/api/admin/users"
+      method: "DELETE"
+      jwt:
+        sub: "admin-user"
+        roles: ["admin"]
+        org: "aws"
+    expected:
+      policy: "rbac"
+      status: 200
+      required_roles: ["super-admin", "admin"]
+
+  - name: "RBAC - admin users delete without required role"
+    request:
+      uri: "/api/admin/users"
+      method: "DELETE"
+      jwt:
+        sub: "regular-user"
+        roles: ["user"]
+        org: "aws"
+    expected:
+      policy: "rbac"
+      status: 403
+      error: "insufficient permissions"
+
+  # 组织隔离测试
+  - name: "Organization mismatch"
+    request:
+      uri: "/api/data/query"
+      method: "GET"
+      jwt:
+        sub: "user456"
+        roles: ["user"]
+        org: "google"
+    expected:
+      policy: "authenticated"
+      status: 403
+      error: "organization mismatch"
+
+  - name: "Cross-org public interface"
+    request:
+      uri: "/common/info"
+      method: "GET"
+      jwt:
+        sub: "user789"
+        roles: ["user"]
+        org: "any-org"
+    expected:
+      policy: "authenticated"
+      status: 200
+      requires_org: false
+
+  # 路径匹配优先级测试
+  - name: "Path specificity - exact match over wildcard"
+    request:
+      uri: "/api/admin/config/settings"
+      method: "POST"
+      jwt:
+        sub: "super-admin-user"
+        roles: ["super-admin"]
+        org: "aws"
+    expected:
+      policy: "rbac"
+      matched_path: "/api/admin/config/**"
+      required_roles: ["super-admin"]
+
+  # 方法匹配测试
+  - name: "Method not allowed"
+    request:
+      uri: "/api/admin/users"
+      method: "GET"
+    expected:
+      policy: "authenticated"
+      matched_path: "/api/**"
+      # DELETE/PUT 方法需要 RBAC,但 GET 只需要 authenticated
+
+  # 404 测试
+  - name: "No matching rule"
+    request:
+      uri: "/undefined/path"
+      method: "GET"
+    expected:
+      status: 404
+      error: "No matching route"
+
+# JWT Token 示例 (仅用于文档说明)
+sample_jwt_payloads:
+  admin_user:
+    sub: "admin-001"
+    name: "Admin User"
+    email: "admin@example.com"
+    roles: ["admin", "user"]
+    org: "aws"
+    exp: 1735689600
+    iat: 1735603200
+
+  monitor_user:
+    sub: "monitor-001"
+    name: "Monitor User"
+    email: "monitor@example.com"
+    roles: ["monitor"]
+    org: "public"
+    exp: 1735689600
+    iat: 1735603200
+
+  regular_user:
+    sub: "user-001"
+    name: "Regular User"
+    email: "user@example.com"
+    roles: ["user"]
+    org: "aws"
+    exp: 1735689600
+    iat: 1735603200
