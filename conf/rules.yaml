@@ -1,0 +1,89 @@
+# RBAC 规则配置文件
+# 说明:
+# - path: API路径,支持通配符 ** (匹配任意层级) 和 * (匹配单层级)
+# - methods: HTTP方法列表,支持 * 表示所有方法
+# - policy: 策略类型 (public/authenticated/rbac)
+# - org: 组织标识,public 表示无需组织校验
+# - required_roles: 允许的角色列表 (policy=rbac时必填)
+# - sub: 子规则列表,用于路径覆盖
+
+rules:
+  # 公开访问路径 - 无需认证
+  - path: "/public/**"
+    methods: ["*"]
+    policy: "public"
+    org: "public"
+    sub:
+      # 特殊报告需要认证
+      - path: "/public/special/report"
+        methods: ["GET"]
+        policy: "authenticated"
+        org: "public"
+      
+      # 管理状态监控需要特定角色
+      - path: "/public/admin/status"
+        methods: ["GET"]
+        policy: "rbac"
+        org: "public"
+        required_roles: ["monitor", "admin"]
+
+  # API路径 - 需要认证并指定组织
+  - path: "/api/**"
+    methods: ["*"]
+    policy: "authenticated"
+    org: "aws"
+    sub:
+      # 管理员用户管理
+      - path: "/api/admin/users"
+        methods: ["DELETE", "PUT"]
+        policy: "rbac"
+        org: "aws"
+        required_roles: ["super-admin", "admin"]
+      
+      # 数据查询 - 仅需认证
+      - path: "/api/data/query"
+        methods: ["GET"]
+        policy: "authenticated"
+        org: "aws"
+      
+      # 系统配置 - 仅超级管理员
+      - path: "/api/admin/config/**"
+        methods: ["*"]
+        policy: "rbac"
+        org: "aws"
+        required_roles: ["super-admin"]
+
+  # 多租户组织隔离示例
+  - path: "/org/google/**"
+    methods: ["*"]
+    policy: "authenticated"
+    org: "google"
+    sub:
+      - path: "/org/google/admin/**"
+        methods: ["*"]
+        policy: "rbac"
+        org: "google"
+        required_roles: ["admin"]
+
+  # 跨组织公共接口
+  - path: "/common/**"
+    methods: ["GET"]
+    policy: "authenticated"
+    org: "public"
+
+  # 健康检查和监控端点
+  - path: "/healthz"
+    methods: ["GET"]
+    policy: "public"
+    org: "public"
+
+  - path: "/ready"
+    methods: ["GET"]
+    policy: "public"
+    org: "public"
+
+  - path: "/metrics"
+    methods: ["GET"]
+    policy: "rbac"
+    org: "public"
+    required_roles: ["monitor"]
